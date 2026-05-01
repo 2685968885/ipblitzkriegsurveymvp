@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IP Blitzkrieg - 混合研究问卷 MVP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 定义平滑展开的动画效果 */
+        .probes-hidden {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            transition: all 0.4s ease-out;
+            transform: translateY(-10px);
+        }
+        .probes-visible {
+            max-height: 500px; /* 足够容纳选项的高度 */
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.4s ease-out;
+        }
+        .fade-out {
+            opacity: 0;
+            transform: scale(0.95);
+            transition: all 0.3s ease-in;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center font-sans text-gray-800 selection:bg-blue-200">
+
+    <main id="app-container" class="max-w-2xl w-full p-8 bg-white shadow-2xl rounded-3xl mx-4 transition-all duration-300">
+        
+        <div id="survey-section" class="transition-all duration-500">
+            <h1 class="text-2xl md:text-3xl font-bold mb-8 text-gray-900 leading-snug">
+                作为外国游客，你对日本街头的数字化指引服务感到适应吗？
+            </h1>
+
+            <div class="mb-4 text-sm text-gray-500 font-medium tracking-wide">请打分 (1 = 完全不适应, 5 = 非常适应)</div>
+            <div class="flex justify-between items-center gap-2 mb-2" id="rating-buttons">
+                <button class="rating-btn flex-1 py-4 rounded-xl bg-gray-100 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 border-2 border-transparent text-lg font-semibold transition-all" data-score="1">1</button>
+                <button class="rating-btn flex-1 py-4 rounded-xl bg-gray-100 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 border-2 border-transparent text-lg font-semibold transition-all" data-score="2">2</button>
+                <button class="rating-btn flex-1 py-4 rounded-xl bg-gray-100 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 border-2 border-transparent text-lg font-semibold transition-all" data-score="3">3</button>
+                <button class="rating-btn flex-1 py-4 rounded-xl bg-gray-100 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 border-2 border-transparent text-lg font-semibold transition-all" data-score="4">4</button>
+                <button class="rating-btn flex-1 py-4 rounded-xl bg-gray-100 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 border-2 border-transparent text-lg font-semibold transition-all" data-score="5">5</button>
+            </div>
+
+            <div id="probes-area" class="probes-hidden mt-6">
+                <div class="h-px w-full bg-gray-100 mb-6"></div>
+                <p class="text-sm text-blue-600 font-medium mb-4 flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    为什么这么选？请点击最符合你此刻想法的描述：
+                </p>
+                <div id="probes-list" class="space-y-3">
+                    </div>
+            </div>
+        </div>
+
+        <div id="success-section" class="hidden opacity-0 transition-opacity duration-500">
+            <div class="text-center">
+                <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-5 text-4xl shadow-inner">✓</div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">数据已捕获</h2>
+                <p class="text-gray-500 mb-8">完美分离的定量与定性（正交数据库）预览：</p>
+            </div>
+            
+            <div class="bg-[#1e1e1e] rounded-xl p-5 text-left overflow-x-auto shadow-inner">
+                <pre><code id="json-preview" class="text-green-400 font-mono text-sm leading-relaxed"></code></pre>
+            </div>
+            
+            <button onclick="location.reload()" class="mt-8 w-full py-4 bg-gray-900 hover:bg-gray-800 text-white rounded-xl font-medium transition-colors">
+                ↺ 重新演示 MVP
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        // === 核心数据结构配置 ===
+        // 这里模拟了你提到的“条件分支微探针数据库”
+        const microProbesDB = {
+            1: [
+                { id: "P1_A", text: "🤬 完全看不懂，多语言切换太隐蔽，像走迷宫一样！" },
+                { id: "P1_B", text: "📱 我只习惯用自己的谷歌地图，根本不想停下来研究路牌。" }
+            ],
+            2: [
+                { id: "P2_A", text: "😕 勉强能看懂一点，但机器的交互反应太慢了。" },
+                { id: "P2_B", text: "🤷‍♂️ 屏幕里信息太密集，抓不到重点，看了等于没看。" }
+            ],
+            3: [
+                { id: "P3_A", text: "😐 没太大感觉，能凑合用，没觉得特别好或坏。" },
+                { id: "P3_B", text: "🚶‍♂️ 我主要跟着同行的朋友走，其实不怎么关注这些设备。" },
+                { id: "P3_C", text: "💬 我其实根本不在乎这个政策或设施，跟我没关系。" }
+            ],
+            4: [
+                { id: "P4_A", text: "🙂 挺不错的！在复杂的地铁站里帮了我大忙。" },
+                { id: "P4_B", text: "👍 界面UI很好看，虽然只点了一次，但印象很好。" }
+            ],
+            5: [
+                { id: "P5_A", text: "🤩 非常惊艳！甚至有路线连贯的沉浸式AR体验！" },
+                { id: "P5_B", text: "💖 完美！极大提升了我的旅行安全感，再也不用社恐地找人问路了。" }
+            ]
+        };
+
+        // === 状态管理 ===
+        const submissionData = {
+            timestamp: null,
+            question_id: "Q_JP_DIGITAL_GUIDE_01",
+            quantitative_score: null,
+            qualitative_motivation_id: null,
+            qualitative_motivation_text: null
+        };
+
+        // === DOM 元素获取 ===
+        const ratingButtons = document.querySelectorAll('.rating-btn');
+        const probesArea = document.getElementById('probes-area');
+        const probesList = document.getElementById('probes-list');
+        const surveySection = document.getElementById('survey-section');
+        const successSection = document.getElementById('success-section');
+        const jsonPreview = document.getElementById('json-preview');
+
+        // === 交互逻辑实现 ===
+        
+        // 1. 监听定量打分点击
+        ratingButtons.forEach(btn => {
+            btn.addEventListener('click', function() {
+                // 重置所有按钮的UI状态
+                ratingButtons.forEach(b => {
+                    b.classList.remove('bg-blue-600', 'text-white', 'border-blue-600', 'shadow-md');
+                    b.classList.add('bg-gray-100', 'text-gray-800');
+                });
+                
+                // 激活当前点击的按钮
+                this.classList.remove('bg-gray-100', 'text-gray-800');
+                this.classList.add('bg-blue-600', 'text-white', 'border-blue-600', 'shadow-md');
+
+                // 记录定量基底数据
+                const score = this.getAttribute('data-score');
+                submissionData.quantitative_score = parseInt(score);
+
+                // 动态生成并展开对应的微探针
+                renderMicroProbes(score);
+            });
+        });
+
+        // 2. 渲染微探针列表
+        function renderMicroProbes(score) {
+            const probes = microProbesDB[score];
+            probesList.innerHTML = ''; // 清空上一次的列表
+
+            probes.forEach(probe => {
+                const probeBtn = document.createElement('button');
+                probeBtn.className = "w-full text-left p-4 rounded-xl border border-gray-200 bg-white hover:border-blue-400 hover:shadow-md hover:bg-blue-50 transition-all duration-200 text-gray-700 active:scale-[0.98]";
+                probeBtn.innerHTML = probe.text;
+                
+                // 监听定性选择点击
+                probeBtn.addEventListener('click', () => {
+                    submissionData.qualitative_motivation_id = probe.id;
+                    submissionData.qualitative_motivation_text = probe.text;
+                    submitData();
+                });
+
+                probesList.appendChild(probeBtn);
+            });
+
+            // 触发 CSS 平滑展开动画
+            probesArea.classList.remove('probes-hidden');
+            probesArea.classList.add('probes-visible');
+        }
+
+        // 3. 提交数据与展示闭环
+        function submitData() {
+            submissionData.timestamp = new Date().toISOString();
+
+            // 隐藏问卷区
+            surveySection.classList.add('fade-out');
+            
+            setTimeout(() => {
+                surveySection.style.display = 'none';
+                
+                // 显示成功区
+                successSection.classList.remove('hidden');
+                // 触发 reflow 以确保淡入动画生效
+                void successSection.offsetWidth; 
+                successSection.classList.remove('opacity-0');
+                successSection.classList.add('opacity-100');
+
+                // 格式化输出最终的 JSON 数据
+                jsonPreview.textContent = JSON.stringify(submissionData, null, 4);
+            }, 300); // 匹配 fade-out 的持续时间
+        }
+    </script>
+</body>
+</html>
+
